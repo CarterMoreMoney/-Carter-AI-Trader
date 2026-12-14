@@ -1,0 +1,19 @@
+{
+  "name": "Carter AI Trader",
+  "dockerComposeFile": "docker-compose.yml",
+  "service": "app",
+  "workspaceFolder": "/workspaces/carter-ai-trader",
+  "shutdownAction": "stopCompose",
+  "features": {},
+  "forwardPorts": [8000],
+  "portsAttributes": {
+    "8000": { "label": "Carter API (simulation)", "onAutoForward": "notify" }
+  },
+  "postCreateCommand": "bash .devcontainer/post-create.sh",
+  "customizations": {
+    "vscode": {
+      "extensions": ["ms-python.python", "charliermarsh.ruff", "ms-python.mypy-type-checker"],
+      "settings": { "python.testing.pytestEnabled": true }
+    }
+  }
+}

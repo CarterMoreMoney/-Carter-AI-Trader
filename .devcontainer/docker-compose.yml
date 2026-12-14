@@ -1,0 +1,26 @@
+# Development only. PostgreSQL here is a throwaway local database with a
+# development password; production secrets never live in this repository.
+services:
+  app:
+    image: mcr.microsoft.com/devcontainers/python:1-3.12-bookworm
+    volumes:
+      - ../..:/workspaces:cached
+    command: sleep infinity
+    environment:
+      CARTER_ENVIRONMENT: development
+      CARTER_TEST_DATABASE_URL: postgresql://carter:carter-dev-only@db:5432/carter_test
+      CARTER_DATABASE_URL: postgresql://carter:carter-dev-only@db:5432/carter_dev
+    depends_on:
+      - db
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: carter
+      POSTGRES_PASSWORD: carter-dev-only
+      POSTGRES_DB: carter_dev
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro
+volumes:
+  pgdata:
