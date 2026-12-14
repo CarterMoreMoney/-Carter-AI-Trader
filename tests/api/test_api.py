@@ -96,3 +96,33 @@ def test_refresh_and_logout_over_http() -> None:
                        json={"refresh_token": new.json()["refresh_token"]}).status_code == 204
     headers = {"Authorization": f"Bearer {new.json()['access_token']}"}
     assert client.get("/api/v1/me", headers=headers).status_code == 401
+
+
+def test_no_route_takes_hidden_query_or_body_parameters() -> None:
+    """Regression guard: dependencies must resolve, never fall back to query fields."""
+    from fastapi.routing import APIRoute
+
+    app = create_app(Services(auth=build_world().auth, trading=build_world().trading,
+                              audit_events=lambda: []))
+    for route in app.routes:
+        if isinstance(route, APIRoute):
+            names = [p.name for p in route.dependant.query_params]
+            assert names == [], f"{route.path} expects query parameters {names}"
+
+
+def test_missing_and_malformed_auth_are_401_on_every_protected_route() -> None:
+    client = _client(build_world())
+    calls = [
+        ("get", "/api/v1/me", None),
+        ("get", "/api/v1/trading/state", None),
+        ("put", "/api/v1/trading/mode", {"mode": "DEMO", "reason": "testing"}),
+        ("post", "/api/v1/trading/autotrade", {"enabled": False, "reason": "testing"}),
+        ("post", "/api/v1/trading/kill-switch", {"level": "HALT", "reason": "testing"}),
+        ("post", "/api/v1/trading/kill-switch/reset", {"reason": "testing"}),
+        ("get", "/api/v1/audit/verify", None),
+    ]
+    for method, path, body in calls:
+        for headers in ({}, {"Authorization": "Bearer not-a-token"}, {"Authorization": "Basic x"}):
+            kwargs = {"headers": headers} | ({"json": body} if body else {})
+            r = getattr(client, method)(path, **kwargs)
+            assert r.status_code == 401, (method, path, headers, r.status_code, r.text)

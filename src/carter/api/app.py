@@ -1,6 +1,11 @@
-"""HTTP API (FastAPI). Thin layer: every rule lives in the services it calls."""
+"""HTTP API (FastAPI). Thin layer: every rule lives in the services it calls.
 
-from __future__ import annotations
+This module must NOT use ``from __future__ import annotations``. FastAPI reads
+route signatures at runtime; with postponed annotations, a dependency defined
+inside ``create_app`` (such as ``principal``) cannot be resolved, and FastAPI
+silently treats the parameter as a required query field, so unauthenticated
+requests get 422 instead of 401. ``tests/api/test_api.py`` guards against this.
+"""
 
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
