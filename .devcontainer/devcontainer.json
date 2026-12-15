@@ -2,7 +2,7 @@
   "name": "Carter AI Trader",
   "dockerComposeFile": "docker-compose.yml",
   "service": "app",
-  "workspaceFolder": "/workspaces/carter-ai-trader",
+  "workspaceFolder": "/workspaces/-Carter-AI-Trader",
   "shutdownAction": "stopCompose",
   "features": {},
   "forwardPorts": [8000],
