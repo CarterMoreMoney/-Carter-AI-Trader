@@ -98,8 +98,8 @@ class GatewayClient:
         rows = self._get("/deals", start=start.isoformat(), end=end.isoformat())
         return [from_json(Deal, d) for d in rows]
 
-    def rates(self, symbol: str, timeframe: str, count: int) -> list[Candle]:
-        rows = self._get(f"/rates/{symbol}", timeframe=timeframe, count=count)
+    def rates(self, symbol: str, timeframe: str, count: int, start: int = 0) -> list[Candle]:
+        rows = self._get(f"/rates/{symbol}", timeframe=timeframe, count=count, start=start)
         return [from_json(Candle, r) for r in rows]
 
     def calc_profit(self, side: Side, symbol: str, volume: Decimal, price_open: Decimal,

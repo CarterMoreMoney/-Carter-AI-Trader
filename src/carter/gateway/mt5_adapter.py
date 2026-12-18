@@ -241,15 +241,18 @@ class Mt5Adapter:
             ))
         return sorted(deals, key=lambda x: x.ticket)
 
-    def rates(self, symbol: str, timeframe: str, count: int) -> list[Candle]:
+    def rates(self, symbol: str, timeframe: str, count: int, start: int = 0) -> list[Candle]:
+        """Closed-or-forming candles, oldest first. ``start`` counts back from the newest (0)."""
         self._require_demo()
         if timeframe not in _TIMEFRAMES:
             raise ValueError(f"unsupported timeframe {timeframe}")
         if not 1 <= count <= 100_000:
             raise ValueError("count must be between 1 and 100000")
+        if start < 0:
+            raise ValueError("start must not be negative")
         tf = getattr(self._mt5, _TIMEFRAMES[timeframe])
         digits = int(self._call("symbol_info", symbol).digits)
-        rows: Sequence[Any] = self._call("copy_rates_from_pos", symbol, tf, 0, count)
+        rows: Sequence[Any] = self._call("copy_rates_from_pos", symbol, tf, start, count)
         return [
             Candle(time=self._utc(r["time"]), open=dec(r["open"], digits),
                    high=dec(r["high"], digits), low=dec(r["low"], digits),

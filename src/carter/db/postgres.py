@@ -33,6 +33,7 @@ from carter.gateway.models import SymbolInfo
 from carter.gateway.wire import to_json
 from carter.security.store import DuplicateUser, RefreshToken, User
 from carter.symbols.registry import SymbolRecord, SymbolStatus
+from carter.sync.account import AccountSnapshot
 from carter.symbols.verify import spec_hash
 from carter.trading_state import KillSwitch, TradingState
 
@@ -140,6 +141,16 @@ SPEC_RECORD = """
     INSERT INTO symbol_specs (broker_name, spec_hash, spec) VALUES (%s, %s, %s)
     ON CONFLICT (broker_name, spec_hash) DO NOTHING
 """
+
+SNAPSHOT_COLUMNS = (
+    "ts, login, server, balance, credit, equity, margin, free_margin, margin_level, "
+    "open_positions, ledger_balance, ledger_equity"
+)
+SNAPSHOT_INSERT = f"""
+    INSERT INTO account_snapshots ({SNAPSHOT_COLUMNS})
+    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+"""
+SNAPSHOT_LATEST = f"SELECT {SNAPSHOT_COLUMNS} FROM account_snapshots ORDER BY ts DESC, id DESC LIMIT 1"
 
 
 class _RotationLost(Exception):
@@ -427,3 +438,23 @@ class PostgresSymbolStore:
     def record_spec(self, info: SymbolInfo) -> None:
         with self._db.transaction() as cur:
             cur.execute(SPEC_RECORD, (info.name, spec_hash(info), Jsonb(to_json(info))))
+
+
+# -- account snapshots -----------------------------------------------------------------------
+
+
+class PostgresSnapshotStore:
+    def __init__(self, db: Database) -> None:
+        self._db = db
+
+    def add(self, s: AccountSnapshot) -> None:
+        with self._db.transaction() as cur:
+            cur.execute(SNAPSHOT_INSERT, (s.ts, s.login, s.server, s.balance, s.credit, s.equity,
+                                          s.margin, s.free_margin, s.margin_level,
+                                          s.open_positions, s.ledger_balance, s.ledger_equity))
+
+    def latest(self) -> AccountSnapshot | None:
+        with self._db.transaction() as cur:
+            cur.execute(SNAPSHOT_LATEST)
+            row = cur.fetchone()
+        return AccountSnapshot(*row) if row else None
