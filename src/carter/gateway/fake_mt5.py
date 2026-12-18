@@ -37,6 +37,8 @@ class FakeMt5:
     connected: bool = True
     algo_trading: bool = True
     server_offset_seconds: int = 0  # what MT5's clock adds to UTC
+    balance: float = 10000.0
+    equity: float = 9999.7
     symbols: dict[str, SimpleNamespace] = field(default_factory=lambda: {
         "EURUSD": _symbol("EURUSD", "EUR", "USD", 5, 100000, 1.0, "Forex\\Major\\EURUSD"),
         "USDJPY": _symbol("USDJPY", "USD", "JPY", 3, 100000, 0.6667, "Forex\\Major\\USDJPY"),
@@ -98,7 +100,7 @@ class FakeMt5:
             return None
         return SimpleNamespace(
             login=12345678, server="Deriv-Demo (fake)", currency="USD", trade_mode=self.trade_mode,
-            leverage=1000, balance=10000.0, credit=0.0, equity=9999.7, margin=2.2,
+            leverage=1000, balance=self.balance, credit=0.0, equity=self.equity, margin=2.2,
             margin_free=9997.5, margin_level=454531.82, trade_allowed=True,
             trade_expert=self.algo_trading,
         )
@@ -146,7 +148,9 @@ class FakeMt5:
                             count: int) -> list[dict[str, Any]] | None:
         if not self._need_init():
             return None
-        return self.rates.get(symbol, [])[-count:]
+        data = self.rates.get(symbol, [])
+        end = len(data) - start
+        return data[max(0, end - count):max(0, end)]
 
     def order_calc_profit(self, action: int, symbol: str, volume: float, price_open: float,
                           price_close: float) -> float | None:

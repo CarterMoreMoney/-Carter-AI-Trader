@@ -102,9 +102,9 @@ def create_gateway_app(
         return to_json(adapter.history_deals(lo, hi))
 
     @app.get("/rates/{name}")
-    def rates(name: str, timeframe: str, count: int) -> Any:
+    def rates(name: str, timeframe: str, count: int, start: int = 0) -> Any:
         try:
-            return to_json(adapter.rates(name, timeframe, count))
+            return to_json(adapter.rates(name, timeframe, count, start))
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from None
 
