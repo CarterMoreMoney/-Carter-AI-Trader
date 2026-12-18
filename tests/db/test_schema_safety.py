@@ -148,3 +148,10 @@ def test_only_one_open_ledger_and_closed_ledgers_are_frozen(db: Psql) -> None:
     db.query(f"UPDATE ledgers SET status = 'CLOSED', closed_at = now() WHERE id = '{ledger}'")
     expect_refused(db, _entry(ledger, "CARTER", "OPENING_BALANCE", "100"), "is closed")
     expect_refused(db, f"DELETE FROM ledgers WHERE id = '{ledger}'", "cannot be deleted")
+
+
+def test_ledger_entries_must_use_the_ledger_currency(db: Psql) -> None:
+    ledger = _open_ledger(db)  # a USD ledger
+    eur = _entry(ledger, "CARTER", "OPENING_BALANCE", "100").replace("'USD'", "'EUR'")
+    expect_refused(db, eur, "does not match ledger currency")
+    db.query(_entry(ledger, "CARTER", "OPENING_BALANCE", "100"))  # USD is accepted
