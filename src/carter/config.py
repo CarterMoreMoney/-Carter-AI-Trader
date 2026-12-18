@@ -24,6 +24,9 @@ LIVE_TRADING_SUPPORTED = False
 
 ENV_PREFIX = "CARTER_"
 
+# MT5 magic numbers that mark Carter's own orders, one per strategy.
+STRATEGY_MAGICS: dict[str, int] = {"scalping": 7001, "day": 7002, "swing": 7003}
+
 
 class Environment(StrEnum):
     DEVELOPMENT = "development"

@@ -1,0 +1,133 @@
+# Carter VPS runbook (Phase 2: read-only, Deriv MT5 demo)
+
+Everything here is done from your iPad through **Windows App** (Microsoft's remote
+desktop app). Nothing in this phase can place a trade: the gateway is read-only
+and refuses any account that is not a demo.
+
+You will type three secrets on the VPS, never in chat or in GitHub:
+your admin password, the `carter` user's password, and your Deriv MT5 demo password.
+
+---
+
+## 0. Rent the VPS
+
+- Windows Server 2022 (or newer), about 2 vCPU, 4 GB RAM, 60 GB disk.
+- Turn on two-factor sign-in for the provider's control panel.
+- Note the public IP address and the Administrator password the provider gives you.
+
+## 1. First connection and hardening
+
+1. On the iPad, open **Windows App** → **+** → **Add PC** → enter the IP address, and
+   user `Administrator` with the provider's password.
+2. Inside the VPS, open **PowerShell as administrator** and download Carter's scripts:
+
+   ```
+   New-Item -ItemType Directory C:\Carter -Force
+   Invoke-WebRequest https://github.com/CarterMoreMoney/-Carter-AI-Trader/archive/refs/heads/main.zip -OutFile C:\Carter\carter.zip
+   Expand-Archive C:\Carter\carter.zip C:\Carter\src -Force
+   cd C:\Carter\src\*\deploy\windows
+   ```
+
+3. Run step 1 (choose your own admin name; you'll be asked for two passwords):
+
+   ```
+   powershell -ExecutionPolicy Bypass -File .\01-harden.ps1 -AdminName "yourname"
+   ```
+
+4. Sign out, add a new PC in Windows App with **your new admin account**, sign in, and
+   only then run `Disable-LocalUser -Name Administrator`.
+
+## 2. Install the software (as your admin account)
+
+Download each from its official site in the VPS's browser and install with default options:
+
+| Software | Where | Notes |
+| --- | --- | --- |
+| Python 3.12 (64-bit) | python.org | Tick "Add python.exe to PATH" |
+| Git for Windows | git-scm.com | Defaults |
+| PostgreSQL 16 | postgresql.org → Windows installer | Remember the `postgres` password; port 5432 |
+| MetaTrader 5 (Deriv) | Deriv's MT5 download page | Install to `C:\Carter\mt5` |
+| Sysinternals Autologon | learn.microsoft.com (Sysinternals) | Save `Autologon64.exe` |
+| Tailscale (recommended) | tailscale.com | Sign in on the VPS and on your iPad |
+| age (for backups) | github.com/FiloSottile/age releases | Put `age.exe` in `C:\Carter\tools` |
+
+Make MT5 portable: create a shortcut to `C:\Carter\mt5\terminal64.exe /portable`, open it
+once, sign in to your **Deriv MT5 demo** account (Standard), then in
+**Tools → Options**:
+
+- **Charts:** set **Max bars in chart** to **Unlimited** (needed for history exports).
+- **Expert Advisors:** tick **Allow algorithmic trading** (only used from Phase 4).
+
+Close MT5. Carter will open and sign it in from now on.
+
+Then, in an administrator PowerShell in the `deploy\windows` folder:
+
+```
+powershell -ExecutionPolicy Bypass -File .\02-install-carter.ps1
+```
+
+It asks for the `postgres` password and lets you choose passwords for `carter_owner` and
+`carter_app`. Keep them in a password manager.
+
+## 3. Automatic sign-in for `carter`
+
+Run `Autologon64.exe`, enter user `carter`, domain `.` (this computer) and the `carter`
+password, and click **Enable**. Windows stores it encrypted; after any restart the VPS signs
+in as `carter` by itself and the screen locks straight away.
+
+## 4. Connect Carter (signed in as `carter`)
+
+Sign out, then sign in as `carter` in Windows App. In a normal (not administrator) PowerShell:
+
+```
+cd C:\Carter\app\deploy\windows
+powershell -ExecutionPolicy Bypass -File .\03-carter-user.ps1
+```
+
+It asks for the `carter_app` password, then for your **Deriv MT5 demo** login number, server
+and password (hidden). Then, on a weekday while the market is open:
+
+```
+C:\Carter\venv\Scripts\python.exe -m carter.gateway measure-offset
+Start-ScheduledTask -TaskName "Carter - watchdog"
+C:\Carter\venv\Scripts\python.exe -m carter.ops preflight
+```
+
+Preflight lists every check. In Phase 2, expect **ledger** to fail until the $100 ledger
+is opened, and **algo trading** to show as a warning; everything else should pass.
+
+Then produce the symbol report and send it to Claude (no secrets in it):
+
+```
+C:\Carter\venv\Scripts\python.exe -m carter.symbols --out C:\Carter\symbol-report.md
+```
+
+## 5. Lock down remote desktop (after Tailscale works)
+
+While connected **through Tailscale** (use the VPS's Tailscale address in Windows App), run in
+an administrator PowerShell:
+
+```
+powershell -ExecutionPolicy Bypass -File .\01-harden.ps1 -AdminName "yourname" -RestrictRdpToTailscale
+```
+
+Remote desktop then no longer answers on the public internet.
+
+## 6. Backups
+
+Create an age key pair on a device you keep (not the VPS); copy only the public key
+(`age1...`). As your admin account, schedule a daily task running:
+
+```
+powershell -ExecutionPolicy Bypass -File C:\Carter\app\deploy\windows\backup.ps1 -Destination "D:\CarterBackups" -AgeRecipient "age1..."
+```
+
+Test a restore once a month.
+
+## Everyday rules
+
+- **Close** the Windows App window to leave; never choose **Sign out** as `carter`
+  (that stops MT5 and the gateway). If it happens, restart the VPS.
+- Alerts (restarts, crash loops, suspicious sign-ins) are written to
+  `%LOCALAPPDATA%\Carter\alerts.jsonl` until the mobile app delivers them (Phase 8).
+- Never paste a password into chat, GitHub or an email.

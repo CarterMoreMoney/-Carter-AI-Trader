@@ -37,6 +37,7 @@ markers = [
     "db: needs a PostgreSQL server (CARTER_TEST_DATABASE_URL) and the psql client",
     "api: needs FastAPI and httpx installed",
     "pgdriver: needs the psycopg driver and a PostgreSQL server",
+    "windows: runs only on Windows (DPAPI, Windows commands); run by the Windows CI job",
 ]
 
 [tool.ruff]
