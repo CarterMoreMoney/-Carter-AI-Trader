@@ -50,10 +50,41 @@ jobs:
         run: ruff check src tests
       - name: Type check
         run: mypy
-      - name: Tests (every marker, nothing skipped)
-        run: pytest -ra --cov=carter --cov-report=term-missing
+      - name: Tests (every marker except Windows-only, nothing skipped)
+        run: pytest -m "not windows" -ra --cov=carter --cov-report=term-missing
       - name: Fail if any test was skipped
         shell: bash
         run: |
-          pytest -q -rs | tee pytest-skips.txt
+          pytest -m "not windows" -q -rs | tee pytest-skips.txt
           if grep -q "SKIPPED" pytest-skips.txt; then echo "Skipped tests are not allowed"; exit 1; fi
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install Carter
+        run: python -m pip install -e ".[dev]"
+      - name: PowerShell scripts parse cleanly
+        shell: pwsh
+        run: |
+          $failed = $false
+          foreach ($file in Get-ChildItem deploy/windows/*.ps1) {
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$null, [ref]$errors) | Out-Null
+            if ($errors) { $failed = $true; $errors | ForEach-Object { Write-Host "$($file.Name):$($_.Extent.StartLineNumber) $($_.Message)" } }
+            else { Write-Host "parsed: $($file.Name)" }
+          }
+          if ($failed) { exit 1 }
+      - name: Tests on Windows (DPAPI encryption, everything without a database)
+        shell: bash
+        run: |
+          pytest -m "not db and not pgdriver" -ra -p no:cacheprovider | tee win-tests.txt
+          grep -qE "[0-9]+ passed" win-tests.txt
+          if grep -qiE "[0-9]+ skipped" win-tests.txt; then echo "Skipped tests are not allowed"; exit 1; fi
