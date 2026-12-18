@@ -29,7 +29,11 @@ from carter.ledger.models import (
     LedgerInfo,
 )
 from carter.security.rbac import Role
+from carter.gateway.models import SymbolInfo
+from carter.gateway.wire import to_json
 from carter.security.store import DuplicateUser, RefreshToken, User
+from carter.symbols.registry import SymbolRecord, SymbolStatus
+from carter.symbols.verify import spec_hash
 from carter.trading_state import KillSwitch, TradingState
 
 # -- SQL ---------------------------------------------------------------------------
@@ -119,6 +123,22 @@ LEDGER_INSERT = f"""
 """
 LEDGER_ENTRIES = f"""
     SELECT {LEDGER_ENTRY_COLUMNS}, id FROM ledger_entries WHERE ledger_id = %s ORDER BY id
+"""
+
+SYMBOL_UPSERT = """
+    INSERT INTO symbols (canonical, broker_name, status, spec_hash, decided_by, decided_at, reason)
+    VALUES (%s, %s, %s, %s, %s, %s, %s)
+    ON CONFLICT (canonical) DO UPDATE SET broker_name = EXCLUDED.broker_name,
+        status = EXCLUDED.status, spec_hash = EXCLUDED.spec_hash,
+        decided_by = EXCLUDED.decided_by, decided_at = EXCLUDED.decided_at,
+        reason = EXCLUDED.reason
+"""
+SYMBOL_COLUMNS = "canonical, broker_name, status, spec_hash, decided_by, decided_at, reason"
+SYMBOL_GET = f"SELECT {SYMBOL_COLUMNS} FROM symbols WHERE canonical = %s"
+SYMBOL_ALL = f"SELECT {SYMBOL_COLUMNS} FROM symbols ORDER BY canonical"
+SPEC_RECORD = """
+    INSERT INTO symbol_specs (broker_name, spec_hash, spec) VALUES (%s, %s, %s)
+    ON CONFLICT (broker_name, spec_hash) DO NOTHING
 """
 
 
@@ -371,3 +391,39 @@ class PostgresLedgerStore:
                         reverses_entry_id=r[11], id=r[12])
             for r in rows
         ]
+
+
+# -- symbols -------------------------------------------------------------------------------
+
+
+def _symbol_record(row: tuple[Any, ...]) -> SymbolRecord:
+    return SymbolRecord(canonical=row[0], broker_name=row[1], status=SymbolStatus(row[2]),
+                        spec_hash=row[3].strip(), decided_by=row[4], decided_at=row[5],
+                        reason=row[6])
+
+
+class PostgresSymbolStore:
+    def __init__(self, db: Database) -> None:
+        self._db = db
+
+    def get(self, canonical: str) -> SymbolRecord | None:
+        with self._db.transaction() as cur:
+            cur.execute(SYMBOL_GET, (canonical,))
+            row = cur.fetchone()
+        return _symbol_record(row) if row else None
+
+    def save(self, record: SymbolRecord) -> None:
+        with self._db.transaction() as cur:
+            cur.execute(SYMBOL_UPSERT, (record.canonical, record.broker_name,
+                                        record.status.value, record.spec_hash,
+                                        record.decided_by, record.decided_at, record.reason))
+
+    def all(self) -> list[SymbolRecord]:
+        with self._db.transaction() as cur:
+            cur.execute(SYMBOL_ALL)
+            rows = cur.fetchall()
+        return [_symbol_record(r) for r in rows]
+
+    def record_spec(self, info: SymbolInfo) -> None:
+        with self._db.transaction() as cur:
+            cur.execute(SPEC_RECORD, (info.name, spec_hash(info), Jsonb(to_json(info))))

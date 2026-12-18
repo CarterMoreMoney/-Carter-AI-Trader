@@ -23,6 +23,7 @@ class Permission(StrEnum):
     MANAGE_USERS = "manage_users"
     LEDGER_ADJUST = "ledger_adjust"
     VIEW_AUDIT = "view_audit"
+    APPROVE_SYMBOLS = "approve_symbols"
 
 
 _VIEWER = frozenset({Permission.VIEW})

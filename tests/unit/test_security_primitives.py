@@ -87,7 +87,8 @@ def test_role_permissions_matrix() -> None:
     assert Permission.CLOSE_POSITIONS in trader
     for admin_only in (Permission.RESET_KILL_SWITCH, Permission.CHANGE_MODE,
                        Permission.CHANGE_RISK, Permission.MANAGE_USERS,
-                       Permission.LEDGER_ADJUST, Permission.VIEW_AUDIT):
+                       Permission.LEDGER_ADJUST, Permission.VIEW_AUDIT,
+                       Permission.APPROVE_SYMBOLS):
         assert admin_only not in trader
     assert permissions_for([Role.ADMIN]) == set(Permission)
     with pytest.raises(PermissionDenied):
