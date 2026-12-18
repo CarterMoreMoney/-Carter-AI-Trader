@@ -74,7 +74,8 @@ def classify(deal: Deal, carter_magics: frozenset[int]) -> DealCategory:
         return DealCategory.OTHER_BALANCE
     if deal.type is DealType.CREDIT:
         return DealCategory.CREDIT
-    if deal.type in (DealType.CHARGE, DealType.CORRECTION, DealType.BONUS, DealType.COMMISSION):
+    if deal.type in (DealType.CHARGE, DealType.CORRECTION, DealType.BONUS, DealType.COMMISSION,
+                     DealType.INTEREST, DealType.DIVIDEND, DealType.TAX):
         return DealCategory.OTHER_BALANCE
     raise UnclassifiedDeal(f"deal {deal.ticket} of type {deal.type} has no category")
 
