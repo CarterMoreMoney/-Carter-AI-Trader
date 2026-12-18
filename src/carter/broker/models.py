@@ -29,7 +29,10 @@ class DealType(StrEnum):
     CHARGE = "CHARGE"
     CORRECTION = "CORRECTION"
     BONUS = "BONUS"
-    COMMISSION = "COMMISSION"  # separately charged commission
+    COMMISSION = "COMMISSION"  # separately charged commission (daily, monthly, agent)
+    INTEREST = "INTEREST"
+    DIVIDEND = "DIVIDEND"
+    TAX = "TAX"
 
 
 class DealEntry(StrEnum):
