@@ -41,7 +41,19 @@ if (-not ($userPath -split ';' -contains $pgBin)) {
 }
 
 Write-Host '== MT5 demo login (typed into a hidden prompt, stored encrypted)'
-& $python -m carter.gateway store-credentials
+$login = (Read-Host 'MT5 login number').Trim()
+if ($login -notmatch '^\d+$') { throw 'The MT5 login number must be digits only.' }
+$server = (Read-Host 'MT5 server name (for example Deriv-Demo)').Trim()
+# PowerShell's own hidden prompt: pasting works in every console window.
+$p1 = Read-Host -AsSecureString 'MT5 password (nothing shows as you type or paste)'
+$p2 = Read-Host -AsSecureString 'MT5 password again'
+$a = [Runtime.InteropServices.Marshal]::PtrToStringUni([Runtime.InteropServices.Marshal]::SecureStringToBSTR($p1))
+$b = [Runtime.InteropServices.Marshal]::PtrToStringUni([Runtime.InteropServices.Marshal]::SecureStringToBSTR($p2))
+if ($a -ne $b) { throw 'The MT5 passwords did not match. Nothing was saved; run this script again.' }
+# Piped to Python as UTF-8 so it never appears in a command line or environment variable.
+$OutputEncoding = New-Object System.Text.UTF8Encoding($false)
+$a | & $python -m carter.gateway store-credentials --login $login --server $server --password-stdin
+$a = $null; $b = $null
 if ($LASTEXITCODE -ne 0) { throw 'Storing the MT5 login failed.' }
 $config = Join-Path $env:LOCALAPPDATA 'Carter\gateway.json'
 if (-not (Test-Path $config)) {
