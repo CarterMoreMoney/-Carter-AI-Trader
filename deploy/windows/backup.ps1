@@ -12,15 +12,22 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)] [string] $Destination,
-    [Parameter(Mandatory)] [string] $AgeRecipient,
+    # The age public key, read from a file so a long (post-quantum, age1pq1...) key
+    # never has to be typed. Written once when the backup key is created (runbook step 6).
+    [string] $RecipientFile = 'C:\Carter\backup-recipient.txt',
     [string] $AgeExe = 'C:\Carter\tools\age.exe',
     [string] $PgBin = 'C:\Program Files\PostgreSQL\16\bin',
     [int] $KeepDays = 30
 )
 $ErrorActionPreference = 'Stop'
-if ($AgeRecipient -notmatch '^age1[0-9a-z]{58}$') { throw 'AgeRecipient must be an age public key (age1...).' }
+if (-not (Test-Path $RecipientFile)) { throw "backup public key not found at $RecipientFile (see the runbook)." }
+$recipient = (Get-Content $RecipientFile -Raw).Trim()
+if ($recipient -notmatch '^age1[0-9a-z]+$' -or $recipient -match 'SECRET') {
+    throw "$RecipientFile must hold only an age public key (age1...), never the secret key."
+}
 if (-not (Test-Path $AgeExe)) { throw "age not found at $AgeExe (see the runbook)." }
 New-Item -ItemType Directory -Force -Path $Destination | Out-Null
+& icacls $Destination /inheritance:r /grant:r 'Administrators:(OI)(CI)F' 'SYSTEM:(OI)(CI)F' | Out-Null
 
 $stamp = (Get-Date).ToUniversalTime().ToString('yyyyMMdd-HHmmss')
 $dump = Join-Path $env:TEMP "carter-$stamp.dump"
@@ -29,7 +36,7 @@ try {
     # Uses the carter_owner entry in this admin account's pgpass.conf.
     & (Join-Path $PgBin 'pg_dump.exe') -h 127.0.0.1 -U carter_owner -d carter -Fc -f $dump
     if ($LASTEXITCODE -ne 0) { throw 'pg_dump failed' }
-    & $AgeExe -r $AgeRecipient -o $out $dump
+    & $AgeExe -R $RecipientFile -o $out $dump
     if ($LASTEXITCODE -ne 0) { throw 'age encryption failed' }
 } finally {
     if (Test-Path $dump) { Remove-Item $dump -Force }

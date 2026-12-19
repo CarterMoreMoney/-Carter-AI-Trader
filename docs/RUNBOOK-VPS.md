@@ -144,14 +144,34 @@ Remote desktop then no longer answers on the public internet.
 
 ## 6. Backups
 
-Create an age key pair on a device you keep (not the VPS); copy only the public key
-(`age1...`). As your admin account, schedule a daily task running:
+As your admin account (administrator PowerShell). Install age into `C:\Carter\tools`:
 
 ```
-powershell -ExecutionPolicy Bypass -File C:\Carter\app\deploy\windows\backup.ps1 -Destination "D:\CarterBackups" -AgeRecipient "age1..."
+$ProgressPreference='SilentlyContinue'; $a=(Invoke-RestMethod https://api.github.com/repos/FiloSottile/age/releases/latest).assets | ? name -like '*windows-amd64.zip'; Invoke-WebRequest $a.browser_download_url -OutFile $env:TEMP\age.zip -UseBasicParsing; Expand-Archive $env:TEMP\age.zip $env:TEMP\age -Force; Copy-Item $env:TEMP\age\age\age*.exe C:\Carter\tools\; C:\Carter\tools\age.exe --version
 ```
 
-Test a restore once a month.
+Create the key in memory, copy only the secret line to the clipboard, and save it in your
+password manager (iPad Passwords: website `backup.carter.local`, user `age`). It is never
+written to the VPS's disk. Then save the public key to `C:\Carter\backup-recipient.txt`:
+
+```
+$k = & C:\Carter\tools\age-keygen.exe; ($k | Select-String 'AGE-SECRET').Line | Set-Clipboard
+(($k | Select-String 'public key').Line -replace '^# public key: ','').Trim() | Set-Content C:\Carter\backup-recipient.txt -Encoding ascii; Remove-Variable k; Set-Clipboard -Value ' '
+```
+
+If the key was already cleared from memory, paste the secret key into a hidden prompt to
+recreate the public key: `$s = Read-Host -AsSecureString` then
+`[Runtime.InteropServices.Marshal]::PtrToStringUni([Runtime.InteropServices.Marshal]::SecureStringToBSTR($s)) | C:\Carter\tools\age-keygen.exe -y | Set-Content C:\Carter\backup-recipient.txt -Encoding ascii`.
+
+Give the backup its database login (`carter_owner`, in your admin account's pgpass.conf), run
+one backup by hand, then schedule it nightly (S4U: runs signed out, stores no password):
+
+```
+powershell -ExecutionPolicy Bypass -File C:\Carter\app\deploy\windows\backup.ps1 -Destination C:\CarterBackups
+```
+
+Backups on the VPS's own disk protect against mistakes and database damage, not against
+losing the VPS; add an off-server copy later. Test a restore once a month.
 
 ## Everyday rules
 
