@@ -43,6 +43,10 @@ function New-CarterUser([string] $Name, [string] $Description, [bool] $IsAdmin) 
 Write-Host '== Accounts'
 New-CarterUser -Name $AdminName -Description 'Carter VPS administrator' -IsAdmin $true
 New-CarterUser -Name 'carter' -Description 'Runs MetaTrader 5 and the Carter gateway' -IsAdmin $false
+# 'carter' signs in by remote desktop for step 4 (it is not an administrator).
+if (-not (Get-LocalGroupMember -Group 'Remote Desktop Users' -Member 'carter' -ErrorAction SilentlyContinue)) {
+    Add-LocalGroupMember -Group 'Remote Desktop Users' -Member 'carter'
+}
 & net accounts /lockoutthreshold:5 /lockoutduration:30 /lockoutwindow:30 | Out-Null
 Write-Host 'Lockout: 5 failed sign-ins lock an account for 30 minutes.'
 

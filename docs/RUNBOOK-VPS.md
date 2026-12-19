@@ -11,7 +11,9 @@ your admin password, the `carter` user's password, and your Deriv MT5 demo passw
 
 ## 0. Rent the VPS
 
-- Windows Server 2022 (or newer), about 2 vCPU, 4 GB RAM, 60 GB disk.
+- Windows Server 2022 or 2025 **with desktop** (not "Core"), about 2 vCPU, 4 GB RAM, 60 GB disk.
+- Save the Administrator password in a password manager **before** the server is created:
+  providers usually cannot reset a Windows Administrator password (Contabo cannot); the fix is a reinstall.
 - Turn on two-factor sign-in for the provider's control panel.
 - Note the public IP address and the Administrator password the provider gives you.
 
@@ -22,11 +24,12 @@ your admin password, the `carter` user's password, and your Deriv MT5 demo passw
 2. Inside the VPS, open **PowerShell as administrator** and download Carter's scripts:
 
    ```
-   New-Item -ItemType Directory C:\Carter -Force
-   Invoke-WebRequest https://github.com/CarterMoreMoney/-Carter-AI-Trader/archive/refs/heads/main.zip -OutFile C:\Carter\carter.zip
-   Expand-Archive C:\Carter\carter.zip C:\Carter\src -Force
-   cd C:\Carter\src\*\deploy\windows
+   $ProgressPreference='SilentlyContinue'; New-Item -ItemType Directory C:\Carter -Force | Out-Null; Invoke-WebRequest https://github.com/CarterMoreMoney/-Carter-AI-Trader/archive/refs/heads/main.zip -OutFile C:\Carter\carter.zip -UseBasicParsing; Expand-Archive C:\Carter\carter.zip C:\Carter\src -Force; cd C:\Carter\src\*\deploy\windows
    ```
+
+   Keep it on one line: when several lines are pasted at once, later lines can be read as
+   answers to a password prompt. Unpacking prints nothing for a minute; don't tap the window
+   (a tap pauses PowerShell until you press Esc).
 
 3. Run step 1 (choose your own admin name; you'll be asked for two passwords):
 
@@ -39,7 +42,33 @@ your admin password, the `carter` user's password, and your Deriv MT5 demo passw
 
 ## 2. Install the software (as your admin account)
 
-Download each from its official site in the VPS's browser and install with default options:
+Python and Git install from an administrator PowerShell (open a new window afterwards):
+
+```
+winget install -e --id Python.Python.3.12 --scope machine --accept-package-agreements --accept-source-agreements; winget install -e --id Git.Git --scope machine --accept-package-agreements --accept-source-agreements
+```
+
+PostgreSQL 16 opens its own wizard (choose the `postgres` password there; untick Stack Builder at the end):
+
+```
+winget install -e --id PostgreSQL.PostgreSQL.16 --interactive --accept-package-agreements --accept-source-agreements
+```
+
+MetaTrader 5: deriv.com may redirect a UK/EU server to a page without the download. Use the
+MetaQuotes installer instead (same terminal; you choose Deriv's server at login). In its first
+screen click **Settings** and set the folder to `C:\Carter\mt5`:
+
+```
+$ProgressPreference='SilentlyContinue'; Invoke-WebRequest https://download.mql5.com/cdn/web/metaquotes.software.corp/mt5/mt5setup.exe -OutFile C:\Carter\mt5setup.exe -UseBasicParsing; Start-Process C:\Carter\mt5setup.exe
+```
+
+If it installed to `C:\Program Files\MetaTrader 5` instead, copy it:
+`robocopy "C:\Program Files\MetaTrader 5" C:\Carter\mt5 /E`. To log in, use **File → Login to Trade
+Account**; if the server list lacks Deriv, use **File → Open an Account**, pick the Deriv company
+whose server matches your demo server (`Deriv-Demo` belongs to *Deriv.com Limited*), then
+**Connect with an existing trade account**.
+
+Reference list (all from official sources):
 
 | Software | Where | Notes |
 | --- | --- | --- |
@@ -47,7 +76,7 @@ Download each from its official site in the VPS's browser and install with defau
 | Git for Windows | git-scm.com | Defaults |
 | PostgreSQL 16 | postgresql.org → Windows installer | Remember the `postgres` password; port 5432 |
 | MetaTrader 5 (Deriv) | Deriv's MT5 download page | Install to `C:\Carter\mt5` |
-| Sysinternals Autologon | learn.microsoft.com (Sysinternals) | Save `Autologon64.exe` |
+| Sysinternals Autologon | download.sysinternals.com/files/AutoLogon.zip | Unzip into `C:\Carter\tools` |
 | Tailscale (recommended) | tailscale.com | Sign in on the VPS and on your iPad |
 | age (for backups) | github.com/FiloSottile/age releases | Put `age.exe` in `C:\Carter\tools` |
 
