@@ -15,6 +15,8 @@ dependencies = [
     "fastapi>=0.115,<1",
     "uvicorn>=0.30",
     "psycopg[binary]>=3.2,<4",
+    # MetaQuotes' package for talking to the MT5 terminal; it exists only for Windows.
+    "MetaTrader5>=5.0.45; sys_platform == 'win32'",
 ]
 
 [project.optional-dependencies]
