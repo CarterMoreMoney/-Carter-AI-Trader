@@ -18,7 +18,7 @@ import os
 import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, BinaryIO
 
 from carter.broker.models import BrokerError
 from carter.gateway.credentials import (
@@ -66,14 +66,36 @@ def write_config(home: Path, **values: Any) -> Path:
     return path
 
 
-def store_credentials(home: Path) -> int:
+def read_password_line(stream: BinaryIO) -> str:
+    """One password from a pipe: UTF-8, without the line ending or a byte-order mark.
+
+    Used by 03-carter-user.ps1, which asks for the password with PowerShell's own
+    hidden prompt (pasting works there in every console) and pipes it in, so it
+    never appears in a command line or an environment variable.
+    """
+    raw = stream.readline().decode("utf-8")
+    password = raw.removeprefix("\ufeff").rstrip("\r\n")
+    if not password:
+        raise CredentialsError("no password was received")
+    return password
+
+
+def store_credentials(home: Path, login: int | None = None, server: str | None = None,
+                      password_stdin: bool = False) -> int:
     print("Enter the Deriv MT5 DEMO account details. The password is hidden as you type.")
-    login = int(input("MT5 login number: ").strip())
-    server = input("MT5 server name (for example Deriv-Demo): ").strip()
-    password = getpass.getpass("MT5 password: ")
-    if password != getpass.getpass("MT5 password again: "):
-        print("The passwords did not match. Nothing was saved.")
-        return 1
+    if login is None:
+        login = int(input("MT5 login number: ").strip())
+    if server is None:
+        server = input("MT5 server name (for example Deriv-Demo): ").strip()
+    if password_stdin:
+        password = read_password_line(sys.stdin.buffer)
+    else:
+        password = getpass.getpass("MT5 password: ")
+        if password != getpass.getpass("MT5 password again: "):
+            print("The passwords did not match. Nothing was saved.")
+            return 1
+    if not server:
+        raise CredentialsError("the MT5 server name is empty")
     path = save_credentials(Credentials(login, password, server), home)
     ensure_gateway_key(home)
     print(f"Saved, encrypted for this Windows user only: {path}")
@@ -128,12 +150,16 @@ def serve(home: Path) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m carter.gateway")
     parser.add_argument("command", choices=["store-credentials", "measure-offset", "serve"])
+    parser.add_argument("--login", type=int, help="store-credentials: MT5 login number")
+    parser.add_argument("--server", help="store-credentials: MT5 server name")
+    parser.add_argument("--password-stdin", action="store_true",
+                        help="store-credentials: read the password from standard input (one line)")
     args = parser.parse_args(argv)
     try:
         _require_windows()
         home = carter_home()
         if args.command == "store-credentials":
-            return store_credentials(home)
+            return store_credentials(home, args.login, args.server, args.password_stdin)
         if args.command == "measure-offset":
             return measure_offset(home)
         return serve(home)
